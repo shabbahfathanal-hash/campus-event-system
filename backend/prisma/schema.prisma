@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("user") // "admin" | "organizer" | "user"
+  nim          String?
+  phone        String?
+  prodi        String?
+  institution  String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  organization  Organization?
+  registrations Registration[]
+}
+
+model Organization {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @unique
+  name        String
+  description String?
+  logoUrl     String?
+  status      String    @default("pending") // "pending" | "approved" | "rejected"
+  verifiedBy  String?
+  verifiedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events Event[]
+}
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  events Event[]
+}
+
+model Event {
+  id               Int      @id @default(autoincrement())
+  organizationId   Int
+  categoryId       Int
+  title            String
+  description      String
+  location         String
+  startAt          DateTime
+  endAt            DateTime
+  quota            Int      @default(100)
+  requireApproval  Boolean  @default(false)
+  posterUrl        String?
+  proposalHardFile String?
+  status           String   @default("published") // "draft" | "published" | "cancelled" | "finished"
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category      Category       @relation(fields: [categoryId], references: [id])
+  scanners      EventScanner[]
+  registrations Registration[]
+}
+
+model EventScanner {
+  id        Int      @id @default(autoincrement())
+  eventId   Int
+  nim       String
+  name      String
+  roleName  String   @default("Panitia Registrasi")
+  createdAt DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, nim])
+}
+
+model Registration {
+  id              Int      @id @default(autoincrement())
+  eventId         Int
+  userId          Int?
+  participantType String   @default("mahasiswa") // "mahasiswa" | "umum"
+  name            String
+  email           String
+  nim             String?
+  prodi           String?
+  institution     String?
+  profession      String?
+  ticketCode      String   @unique
+  status          String   @default("confirmed") // "pending" | "confirmed" | "cancelled"
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  attendance  Attendance?
+  certificate Certificate?
+
+  @@unique([eventId, email])
+}
+
+model Attendance {
+  id             Int      @id @default(autoincrement())
+  registrationId Int      @unique
+  scannedAt      DateTime @default(now())
+  scannedByName  String
+  scannedByNim   String
+  scannedBy      String
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+}
+
+model Certificate {
+  id             Int      @id @default(autoincrement())
+  registrationId Int      @unique
+  certNumber     String   @unique
+  verifyCode     String   @unique
+  issuedAt       DateTime @default(now())
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+}
