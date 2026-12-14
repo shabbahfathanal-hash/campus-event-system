@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Html5Qrcode } from 'html5-qrcode';
+import { useEffect, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
+import { Html5Qrcode } from "html5-qrcode";
 import {
   Camera,
   CameraOff,
@@ -11,8 +11,8 @@ import {
   UserCheck,
   LogOut,
   Keyboard,
-} from 'lucide-react';
-import { apiRequest } from '../services/api';
+} from "lucide-react";
+import { apiRequest } from "../services/api";
 
 export default function ScannerPage() {
   const { eventId } = useParams();
@@ -22,19 +22,19 @@ export default function ScannerPage() {
     return saved ? JSON.parse(saved) : null;
   });
 
-  const [nim, setNim] = useState('');
-  const [name, setName] = useState('');
-  const [authError, setAuthError] = useState('');
+  const [nim, setNim] = useState("");
+  const [name, setName] = useState("");
+  const [authError, setAuthError] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
 
-  const [manualCode, setManualCode] = useState('');
+  const [manualCode, setManualCode] = useState("");
   const [scanResult, setScanResult] = useState(null);
   const [history, setHistory] = useState([]);
   const [stats, setStats] = useState({ totalConfirmed: 0, totalAttended: 0 });
   const [cameraActive, setCameraActive] = useState(false);
 
   const scannerRef = useRef(null);
-  const lastScannedRef = useRef({ code: '', time: 0 });
+  const lastScannedRef = useRef({ code: "", time: 0 });
 
   useEffect(() => {
     apiRequest(`/scanner/event/${eventId}`)
@@ -44,7 +44,7 @@ export default function ScannerPage() {
 
   const fetchHistory = async (token) => {
     try {
-      const res = await apiRequest('/scanner/history', { token });
+      const res = await apiRequest("/scanner/history", { token });
       setHistory(res.attendances || []);
       setStats(res.stats || { totalConfirmed: 0, totalAttended: 0 });
     } catch (err) {
@@ -69,18 +69,21 @@ export default function ScannerPage() {
   const handleScannerLogin = async (e) => {
     e.preventDefault();
     setAuthLoading(true);
-    setAuthError('');
+    setAuthError("");
     try {
-      const res = await apiRequest('/scanner/auth', {
-        method: 'POST',
+      const res = await apiRequest("/scanner/auth", {
+        method: "POST",
         body: { eventId: Number(eventId), nim, name },
       });
       const sessionData = { token: res.token, scanner: res.scanner };
-      sessionStorage.setItem(`scanner_session_${eventId}`, JSON.stringify(sessionData));
+      sessionStorage.setItem(
+        `scanner_session_${eventId}`,
+        JSON.stringify(sessionData),
+      );
       setScannerSession(sessionData);
       setEventInfo(res.event);
     } catch (err) {
-      setAuthError(err.message || 'Gagal login panitia.');
+      setAuthError(err.message || "Gagal login panitia.");
     } finally {
       setAuthLoading(false);
     }
@@ -104,13 +107,13 @@ export default function ScannerPage() {
     lastScannedRef.current = { code: ticketCode, time: now };
 
     try {
-      const res = await apiRequest('/scanner/checkin', {
-        method: 'POST',
+      const res = await apiRequest("/scanner/checkin", {
+        method: "POST",
         token: scannerSession.token,
         body: { ticketCode },
       });
       setScanResult({
-        type: 'success',
+        type: "success",
         message: res.message,
         participant: res.registration,
       });
@@ -118,7 +121,7 @@ export default function ScannerPage() {
     } catch (err) {
       const status = err.data?.status;
       setScanResult({
-        type: status === 'duplicate' ? 'warning' : 'error',
+        type: status === "duplicate" ? "warning" : "error",
         message: err.message,
         participant: err.data?.registration,
       });
@@ -127,19 +130,39 @@ export default function ScannerPage() {
 
   const startCamera = async () => {
     try {
-      const html5QrCode = new Html5Qrcode('qr-reader');
+      if (scannerRef.current && scannerRef.current.isScanning) {
+        await scannerRef.current.stop();
+      }
+      const html5QrCode = new Html5Qrcode("qr-reader");
       scannerRef.current = html5QrCode;
-      await html5QrCode.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 240, height: 240 } },
-        (decodedText) => {
-          processCheckin(decodedText.trim());
-        },
-        () => {}
-      );
+
+      const config = { fps: 10, qrbox: { width: 240, height: 240 } };
+      const onSuccess = (decodedText) => {
+        processCheckin(decodedText.trim());
+      };
+
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          config,
+          onSuccess,
+          () => {},
+        );
+      } catch {
+        const cameras = await Html5Qrcode.getCameras();
+        if (!cameras || cameras.length === 0) {
+          throw new Error("Tidak ada kamera terdeteksi pada perangkat ini.");
+        }
+        await html5QrCode.start(cameras[0].id, config, onSuccess, () => {});
+      }
+
       setCameraActive(true);
     } catch (err) {
-      alert('Tidak dapat mengakses kamera. Pastikan izin kamera aktif atau gunakan input manual.');
+      alert(
+        err?.message ||
+          "Tidak dapat mengakses kamera. Pastikan izin kamera aktif atau gunakan input manual.",
+      );
+      setCameraActive(false);
     }
   };
 
@@ -155,7 +178,7 @@ export default function ScannerPage() {
     e.preventDefault();
     if (!manualCode.trim()) return;
     processCheckin(manualCode.trim());
-    setManualCode('');
+    setManualCode("");
   };
 
   if (!scannerSession) {
@@ -219,7 +242,7 @@ export default function ScannerPage() {
               disabled={authLoading}
               className="w-full py-3 bg-campus-600 text-white font-semibold text-sm rounded-xl hover:bg-campus-700 disabled:opacity-60"
             >
-              {authLoading ? 'Memverifikasi...' : 'Masuk Mode Scanner'}
+              {authLoading ? "Memverifikasi..." : "Masuk Mode Scanner"}
             </button>
           </form>
         </div>
@@ -239,7 +262,9 @@ export default function ScannerPage() {
             <p className="text-sm font-bold truncate">
               {scannerSession.scanner.name} ({scannerSession.scanner.nim})
             </p>
-            <p className="text-xs text-slate-400">{scannerSession.scanner.roleName}</p>
+            <p className="text-xs text-slate-400">
+              {scannerSession.scanner.roleName}
+            </p>
           </div>
           <button
             onClick={handleLogout}
@@ -254,11 +279,15 @@ export default function ScannerPage() {
         <div className="grid grid-cols-2 gap-3">
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
             <p className="text-xs text-slate-400">Sudah Hadir</p>
-            <p className="text-2xl font-extrabold text-emerald-400">{stats.totalAttended}</p>
+            <p className="text-2xl font-extrabold text-emerald-400">
+              {stats.totalAttended}
+            </p>
           </div>
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
             <p className="text-xs text-slate-400">Total Terkonfirmasi</p>
-            <p className="text-2xl font-extrabold text-white">{stats.totalConfirmed}</p>
+            <p className="text-2xl font-extrabold text-white">
+              {stats.totalConfirmed}
+            </p>
           </div>
         </div>
 
@@ -286,12 +315,12 @@ export default function ScannerPage() {
             )}
           </div>
 
-          <div
-            id="qr-reader"
-            className="w-full rounded-xl overflow-hidden bg-slate-950 min-h-[220px] flex items-center justify-center"
-          >
+          <div className="relative w-full rounded-xl overflow-hidden bg-slate-950 min-h-[220px]">
+            <div id="qr-reader" className="w-full" />
             {!cameraActive && (
-              <p className="text-xs text-slate-500">Kamera belum aktif</p>
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <p className="text-xs text-slate-500">Kamera belum aktif</p>
+              </div>
             )}
           </div>
 
@@ -320,16 +349,16 @@ export default function ScannerPage() {
         {scanResult && (
           <div
             className={`rounded-2xl p-4 border flex items-start gap-3 ${
-              scanResult.type === 'success'
-                ? 'bg-emerald-950/70 border-emerald-500 text-emerald-100'
-                : scanResult.type === 'warning'
-                  ? 'bg-amber-950/70 border-amber-500 text-amber-100'
-                  : 'bg-rose-950/70 border-rose-500 text-rose-100'
+              scanResult.type === "success"
+                ? "bg-emerald-950/70 border-emerald-500 text-emerald-100"
+                : scanResult.type === "warning"
+                  ? "bg-amber-950/70 border-amber-500 text-amber-100"
+                  : "bg-rose-950/70 border-rose-500 text-rose-100"
             }`}
           >
-            {scanResult.type === 'success' ? (
+            {scanResult.type === "success" ? (
               <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0" />
-            ) : scanResult.type === 'warning' ? (
+            ) : scanResult.type === "warning" ? (
               <AlertTriangle className="w-6 h-6 text-amber-400 shrink-0" />
             ) : (
               <XCircle className="w-6 h-6 text-rose-400 shrink-0" />
@@ -338,7 +367,8 @@ export default function ScannerPage() {
               <p className="font-bold">{scanResult.message}</p>
               {scanResult.participant && (
                 <p className="text-xs opacity-80 mt-0.5">
-                  {scanResult.participant.ticketCode} • {scanResult.participant.email}
+                  {scanResult.participant.ticketCode} •{" "}
+                  {scanResult.participant.email}
                 </p>
               )}
             </div>
@@ -352,7 +382,9 @@ export default function ScannerPage() {
             Riwayat Check-in Terbaru
           </h3>
           {history.length === 0 ? (
-            <p className="text-xs text-slate-500">Belum ada peserta yang check-in.</p>
+            <p className="text-xs text-slate-500">
+              Belum ada peserta yang check-in.
+            </p>
           ) : (
             <div className="space-y-2 max-h-64 overflow-y-auto">
               {history.map((att) => (
@@ -361,15 +393,18 @@ export default function ScannerPage() {
                   className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2 text-xs"
                 >
                   <div>
-                    <p className="font-semibold text-white">{att.registration?.name}</p>
+                    <p className="font-semibold text-white">
+                      {att.registration?.name}
+                    </p>
                     <p className="text-slate-400">
-                      {att.registration?.ticketCode} • Petugas: {att.scannedByName}
+                      {att.registration?.ticketCode} • Petugas:{" "}
+                      {att.scannedByName}
                     </p>
                   </div>
                   <span className="text-emerald-400 font-mono shrink-0">
-                    {new Date(att.scannedAt).toLocaleTimeString('id-ID', {
-                      hour: '2-digit',
-                      minute: '2-digit',
+                    {new Date(att.scannedAt).toLocaleTimeString("id-ID", {
+                      hour: "2-digit",
+                      minute: "2-digit",
                     })}
                   </span>
                 </div>
